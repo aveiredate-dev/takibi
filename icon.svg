@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0a0200"/>
+  <!-- 地面 -->
+  <ellipse cx="256" cy="390" rx="140" ry="30" fill="#1a0800"/>
+  <!-- 薪 -->
+  <rect x="130" y="370" width="200" height="22" rx="11" fill="#2a1000" transform="rotate(-12 230 381)"/>
+  <rect x="150" y="374" width="180" height="19" rx="9" fill="#221000" transform="rotate(10 240 384)"/>
+  <!-- 炎・外縁（赤） -->
+  <ellipse cx="256" cy="280" rx="72" ry="110" fill="rgba(180,30,0,0.7)"/>
+  <!-- 炎・中間（橙） -->
+  <ellipse cx="256" cy="260" rx="52" ry="88" fill="rgba(220,80,0,0.85)"/>
+  <!-- 炎・コア（明橙） -->
+  <ellipse cx="256" cy="248" rx="32" ry="62" fill="rgba(255,140,0,0.95)"/>
+  <!-- 炎・先端（明るい橙） -->
+  <ellipse cx="256" cy="210" rx="16" ry="38" fill="rgba(255,180,40,0.9)"/>
+  <!-- グロー -->
+  <ellipse cx="256" cy="392" rx="120" ry="22" fill="rgba(200,60,0,0.25)"/>
+</svg>

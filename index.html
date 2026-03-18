@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>おやすみ焚き火</title>
+
+<!-- PWA -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0a0200">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="焚き火">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+<!-- OGP（シェア時の表示） -->
+<meta property="og:title" content="おやすみ焚き火">
+<meta property="og:description" content="焚き火を眺めながら眠りにつくアプリ">
+<meta property="og:image" content="/icons/icon-512.png">
+
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500&family=Zen+Kaku+Gothic+New:wght@300&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Zen Kaku Gothic New',sans-serif}
+
+/* 画面全体に暖色フィルター — ブルーライト軽減 */
+#app{
+  width:100%;height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;cursor:pointer;user-select:none;
+  /* 全体を橙色でわずかにオーバーレイ */
+  background:#000;
+}
+/* 暖色オーバーレイ */
+#warm-filter{
+  position:absolute;inset:0;
+  background:rgba(80,20,0,0.18);
+  pointer-events:none;z-index:50;
+  mix-blend-mode:multiply;
+}
+
+#bg{position:absolute;inset:0;transition:background 6s ease}
+#bg.yama    {background:radial-gradient(ellipse at 50% 80%,#1e0900 0%,#070200 55%,#000 100%)}
+#bg.kawa    {background:radial-gradient(ellipse at 50% 80%,#0e1400 0%,#040700 55%,#000 100%)}
+#bg.yukiguni{background:radial-gradient(ellipse at 50% 80%,#060a18 0%,#010206 55%,#000 100%)}
+
+#stars{position:absolute;inset:0;pointer-events:none}
+.star{position:absolute;border-radius:50%;
+  /* 星も暖色寄りに */
+  background:rgba(255,220,180,1);
+  animation:twinkle ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.06}50%{opacity:.7}}
+
+#mountain{position:absolute;bottom:30%;left:0;right:0;height:160px;pointer-events:none;opacity:0;transition:opacity 2s}
+#mountain.show{opacity:1}
+
+#river{position:absolute;bottom:0;left:0;right:0;height:22%;pointer-events:none;overflow:hidden;opacity:0;transition:opacity 2s}
+#river.show{opacity:1}
+.river-line{position:absolute;height:1px;background:linear-gradient(to right,transparent,rgba(200,120,40,.18),transparent);animation:river-shimmer ease-in-out infinite}
+@keyframes river-shimmer{0%,100%{opacity:.2;transform:scaleX(.7)}50%{opacity:.8;transform:scaleX(1)}}
+
+#snow-wrap{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity 2s}
+#snow-wrap.show{opacity:1}
+.snowflake{position:absolute;border-radius:50%;background:rgba(255,240,220,.6);animation:snow-fall linear infinite}
+@keyframes snow-fall{0%{transform:translateY(-10px) translateX(0);opacity:0}10%{opacity:.6}90%{opacity:.4}100%{transform:translateY(110vh) translateX(var(--sx));opacity:0}}
+
+#ground{position:absolute;bottom:0;left:0;right:0;height:32%;transition:background 4s,opacity 4s}
+#ground.yama    {background:radial-gradient(ellipse at 50% 100%,#1e0800 0%,#080200 65%,#000 100%)}
+#ground.kawa    {background:radial-gradient(ellipse at 50% 100%,#0c1400 0%,#020800 65%,#000 100%)}
+#ground.yukiguni{background:radial-gradient(ellipse at 50% 100%,#060a18 0%,#010308 65%,#000 100%)}
+
+#glow{
+  position:absolute;bottom:27%;left:50%;transform:translateX(-50%);
+  width:74vw;max-width:370px;height:60px;border-radius:50%;pointer-events:none;
+  /* 1/fっぽいゆっくりとしたゆらぎ */
+  animation:glow-flicker 4s ease-in-out infinite;
+  transition:opacity 5s ease, width 5s ease;
+}
+#glow.yama    {background:radial-gradient(ellipse,rgba(220,80,0,.28) 0%,rgba(180,40,0,.1) 50%,transparent 70%)}
+#glow.kawa    {background:radial-gradient(ellipse,rgba(210,90,0,.25) 0%,rgba(160,40,0,.09) 50%,transparent 70%)}
+#glow.yukiguni{background:radial-gradient(ellipse,rgba(180,60,120,.2) 0%,rgba(120,30,80,.08) 50%,transparent 70%)}
+@keyframes glow-flicker{
+  0%  {transform:translateX(-50%) scaleX(1)   scaleY(1);   opacity:.75}
+  23% {transform:translateX(-50%) scaleX(1.08) scaleY(1.04);opacity:.95}
+  47% {transform:translateX(-50%) scaleX(.96) scaleY(.97); opacity:.8}
+  71% {transform:translateX(-50%) scaleX(1.05) scaleY(1.02);opacity:.9}
+  100%{transform:translateX(-50%) scaleX(1)   scaleY(1);   opacity:.75}
+}
+
+#logs{position:absolute;bottom:29%;left:50%;transform:translateX(-50%);width:150px;height:40px;pointer-events:none}
+.log{position:absolute;border-radius:10px}
+.log1{width:140px;height:20px;left:5px;bottom:0;transform:rotate(-11deg);background:linear-gradient(to bottom,#3a1200,#180600)}
+.log2{width:126px;height:17px;left:12px;bottom:6px;transform:rotate(9deg);background:linear-gradient(to bottom,#301000,#140500)}
+.log3{width:108px;height:15px;left:21px;bottom:12px;transform:rotate(-4deg);background:linear-gradient(to bottom,#280e00,#100400)}
+
+#fire-canvas{position:absolute;bottom:27%;left:50%;transform:translateX(-50%);pointer-events:none}
+
+#smoke-wrap{position:absolute;bottom:43%;left:50%;transform:translateX(-50%);width:55px;pointer-events:none}
+.smoke{position:absolute;border-radius:50%;animation:smoke-up linear infinite}
+@keyframes smoke-up{0%{transform:translateY(0) scale(.3) translateX(0);opacity:.3}100%{transform:translateY(-170px) scale(2.6) translateX(var(--dx));opacity:0}}
+#smoke-wrap.yama    .smoke{background:rgba(120,80,50,.08)}
+#smoke-wrap.kawa    .smoke{background:rgba(100,110,70,.07)}
+#smoke-wrap.yukiguni .smoke{background:rgba(140,130,160,.09)}
+
+.ember{position:fixed;border-radius:50%;pointer-events:none;animation:ember-fly linear forwards}
+@keyframes ember-fly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--ex),var(--ey)) scale(0)}}
+
+/* タイマーリング — とても控えめに */
+#timer-ring{position:absolute;bottom:10%;left:50%;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity 3s}
+#timer-ring.visible{opacity:1}
+#ring-svg{transform:rotate(-90deg)}
+#ring-track{transition:stroke-dashoffset 1s linear}
+
+#loc-bar{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);display:flex;gap:14px;z-index:10}
+.loc-btn{
+  background:rgba(255,255,255,.03);border:.5px solid rgba(200,100,30,.15);
+  border-radius:30px;padding:7px 20px;
+  font-family:'Zen Kaku Gothic New',sans-serif;font-size:11px;letter-spacing:2px;
+  color:rgba(200,130,60,.35);cursor:pointer;transition:all .4s
+}
+.loc-btn:hover{background:rgba(180,60,0,.1);color:rgba(220,160,80,.7)}
+.loc-btn.active{background:rgba(160,50,0,.18);border-color:rgba(200,100,30,.45);color:rgba(220,160,80,.85)}
+
+#elapsed{
+  position:absolute;top:7%;left:50%;transform:translateX(-50%);
+  font-family:'Shippori Mincho',serif;font-size:12px;letter-spacing:4px;
+  color:rgba(200,120,40,.22);pointer-events:none;white-space:nowrap;
+  transition:opacity 3s
+}
+
+/* ヒントは非常に薄く */
+#hint{
+  position:absolute;bottom:14%;left:50%;transform:translateX(-50%);
+  font-size:10px;letter-spacing:2px;color:rgba(180,100,30,.16);
+  white-space:nowrap;pointer-events:none;
+  animation:hint-breathe 6s ease-in-out infinite
+}
+@keyframes hint-breathe{0%,100%{opacity:.4}50%{opacity:1}}
+
+#history-btn{
+  position:absolute;top:7%;right:5%;font-size:17px;cursor:pointer;
+  opacity:.15;transition:opacity .4s;background:none;border:none;
+  color:rgba(200,100,30,1);z-index:10
+}
+#history-btn:hover{opacity:.5}
+
+.ripple{
+  position:absolute;border-radius:50%;
+  background:rgba(200,80,0,.1);
+  transform:scale(0);animation:ripple-out .8s ease-out forwards;pointer-events:none
+}
+@keyframes ripple-out{to{transform:scale(5);opacity:0}}
+
+/* 寝落ち画面 — 静かにじわっと */
+#sleep-screen{
+  position:absolute;inset:0;background:rgba(0,0,0,0);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;pointer-events:none;
+  transition:background 6s ease;  /* ゆっくり暗転 */
+  z-index:20
+}
+#sleep-screen.fade-in{background:rgba(0,0,0,.95);pointer-events:auto}
+#sleep-msg{
+  font-family:'Shippori Mincho',serif;font-size:14px;letter-spacing:6px;
+  color:rgba(200,140,60,0);text-align:center;line-height:2.6;
+  transition:color 3s ease 3s   /* 3秒後にゆっくり出現 */
+}
+#sleep-screen.fade-in #sleep-msg{color:rgba(200,140,60,.7)}
+#sleep-time{
+  font-family:'Shippori Mincho',serif;font-size:44px;font-weight:500;
+  color:rgba(220,160,80,0);letter-spacing:4px;
+  transition:color 3s ease 3.8s
+}
+#sleep-screen.fade-in #sleep-time{color:rgba(220,160,80,.9)}
+#sleep-sub{
+  font-size:11px;letter-spacing:3px;color:rgba(180,110,40,0);
+  transition:color 3s ease 4.5s
+}
+#sleep-screen.fade-in #sleep-sub{color:rgba(180,110,40,.45)}
+#restart-btn{
+  margin-top:14px;padding:12px 32px;background:transparent;
+  border:.5px solid rgba(180,100,30,0);border-radius:40px;
+  color:rgba(200,140,60,0);
+  font-family:'Zen Kaku Gothic New',sans-serif;font-size:11px;letter-spacing:3px;
+  cursor:pointer;transition:all 3s ease 5.5s
+}
+#sleep-screen.fade-in #restart-btn{border-color:rgba(180,100,30,.28);color:rgba(200,140,60,.55)}
+#restart-btn:hover{background:rgba(140,60,0,.1);border-color:rgba(180,100,30,.5);color:rgba(220,160,80,.8)}
+
+/* 履歴 */
+#history-panel{position:absolute;inset:0;background:rgba(0,0,0,.96);z-index:30;flex-direction:column;align-items:center;padding:60px 32px 40px;gap:14px;display:none}
+#history-panel.open{display:flex}
+#hist-title{font-family:'Shippori Mincho',serif;font-size:14px;letter-spacing:5px;color:rgba(200,140,60,.65);margin-bottom:6px}
+.hist-row{width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:.5px solid rgba(180,80,20,.1)}
+.hist-date{font-size:11px;color:rgba(180,110,40,.4);letter-spacing:1px}
+.hist-val{font-family:'Shippori Mincho',serif;font-size:22px;color:rgba(220,160,80,.85);letter-spacing:2px}
+.hist-unit{font-size:10px;color:rgba(180,110,40,.4);margin-left:3px}
+#hist-avg{margin-top:10px;font-size:11px;letter-spacing:3px;color:rgba(180,110,40,.32)}
+#hist-close{margin-top:20px;padding:10px 28px;background:transparent;border:.5px solid rgba(180,100,30,.22);border-radius:40px;color:rgba(200,140,60,.45);font-family:'Zen Kaku Gothic New',sans-serif;font-size:11px;letter-spacing:3px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg" class="yama"></div>
+  <div id="warm-filter"></div>
+  <div id="stars"></div>
+
+  <svg id="mountain" class="show" viewBox="0 0 480 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <polygon points="0,160 80,60 160,110 240,30 320,90 400,50 480,100 480,160" fill="#0c0400"/>
+    <polygon points="0,160 60,90 120,120 180,70 260,110 340,75 420,105 480,80 480,160" fill="#080200"/>
+  </svg>
+  <div id="river"></div>
+  <div id="snow-wrap"></div>
+  <div id="ground" class="yama"></div>
+  <div id="glow" class="yama"></div>
+  <div id="smoke-wrap" class="yama"></div>
+  <canvas id="fire-canvas" width="280" height="320"></canvas>
+  <div id="logs">
+    <div class="log log1"></div>
+    <div class="log log2"></div>
+    <div class="log log3"></div>
+  </div>
+
+  <div id="timer-ring">
+    <svg id="ring-svg" width="68" height="68" viewBox="0 0 68 68">
+      <circle cx="34" cy="34" r="28" fill="none" stroke="rgba(180,60,0,.08)" stroke-width="1"/>
+      <circle id="ring-track" cx="34" cy="34" r="28" fill="none" stroke="rgba(200,80,0,.35)" stroke-width="1" stroke-dasharray="175.9" stroke-dashoffset="0" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div id="elapsed">— 0:00 —</div>
+  <div id="hint">タップして炎を保つ</div>
+  <button id="history-btn" onclick="openHistory()">🕯</button>
+
+  <div id="loc-bar">
+    <button class="loc-btn active" onclick="setLocation('yama')">山</button>
+    <button class="loc-btn" onclick="setLocation('kawa')">川</button>
+    <button class="loc-btn" onclick="setLocation('yukiguni')">雪国</button>
+  </div>
+
+  <div id="sleep-screen">
+    <div id="sleep-msg">おやすみなさい</div>
+    <div id="sleep-time">0分</div>
+    <div id="sleep-sub">で寝落ちしました</div>
+    <button id="restart-btn" onclick="restart()">もう一度</button>
+  </div>
+  <div id="history-panel">
+    <div id="hist-title">寝落ち記録</div>
+    <div id="hist-rows"></div>
+    <div id="hist-avg"></div>
+    <button id="hist-close" onclick="closeHistory()">とじる</button>
+  </div>
+</div>
+
+<script>
+const SLEEP_MS = 60000, WARN_MS = 30000, CIRCUMF = 175.9;
+let startTime = Date.now(), lastTap = Date.now(), elapsed = 0, sleeping = false;
+let fireStr = 0.85, animId, currentLoc = 'yama';
+let AC, masterGain, ambGain, ambNodes = [];
+
+// ─── 1/f ゆらぎ生成器 ───
+// ピンクノイズ（1/f）に近い値を返す小さなジェネレーター
+class PinkNoise {
+  constructor() { this.b = new Float32Array(7); }
+  next() {
+    const w = Math.random() * 2 - 1;
+    this.b[0] = 0.99886*this.b[0] + w*0.0555179;
+    this.b[1] = 0.99332*this.b[1] + w*0.0750759;
+    this.b[2] = 0.96900*this.b[2] + w*0.1538520;
+    this.b[3] = 0.86650*this.b[3] + w*0.3104856;
+    this.b[4] = 0.55000*this.b[4] + w*0.5329522;
+    this.b[5] = -0.7616*this.b[5] - w*0.0168980;
+    const out = this.b[0]+this.b[1]+this.b[2]+this.b[3]+this.b[4]+this.b[5]+this.b[6]+w*0.5362;
+    this.b[6] = w * 0.115926;
+    return out * 0.11;
+  }
+}
+const pink = new PinkNoise();
+
+// 1/f的なゆらぎ値（0〜1）をゆっくり変化させる
+let flickerVal = 0.5;
+function updateFlicker() {
+  // ピンクノイズで毎フレームゆっくり更新
+  flickerVal += pink.next() * 0.015;
+  flickerVal = Math.max(0.1, Math.min(1.0, flickerVal));
+  return flickerVal;
+}
+
+// ─── AUDIO ───
+// 設計：パチパチ完全廃止
+// レイヤー1: ブラウンノイズ（炎の低域うなり）— 6dB/octave減衰、最も眠気を誘う
+// レイヤー2: ピンクノイズ（1/f、中域の持続音）— 睡眠安定性向上の科学的根拠あり
+// レイヤー3: LFOゆらぎ — 単調にならないよう音量を0.06Hzでゆっくり揺らす
+// 場所音: 川=穏やかな水音（連続）、雪=低い風音（連続）—どちらも突発音なし
+function initAudio() {
+  if (AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = AC.createGain(); masterGain.gain.value = 0.55; masterGain.connect(AC.destination);
+  buildAmbience();
+}
+
+// ── ブラウンノイズ生成（積分ノイズ = 6dB/oct減衰）──
+function makeBrownBuf(sr, dur) {
+  const buf = AC.createBuffer(1, sr*dur, sr);
+  const d   = buf.getChannelData(0);
+  let prev  = 0;
+  for (let i=0; i<d.length; i++) {
+    const w = Math.random()*2-1;
+    prev = (prev + w*0.04) * 0.96;   // 積分でブラウンノイズ特性
+    d[i] = prev * 14;
+  }
+  // クリップ防止
+  let peak = 0;
+  for (let i=0; i<d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+  for (let i=0; i<d.length; i++) d[i] /= (peak * 1.1);
+  return buf;
+}
+
+// ── ピンクノイズ生成（Voss-McCartney法）──
+function makePinkBuf(sr, dur) {
+  const buf = AC.createBuffer(1, sr*dur, sr);
+  const d   = buf.getChannelData(0);
+  const b   = new Float32Array(7);
+  for (let i=0; i<d.length; i++) {
+    const w = Math.random()*2-1;
+    b[0]=0.99886*b[0]+w*0.0555179; b[1]=0.99332*b[1]+w*0.0750759;
+    b[2]=0.96900*b[2]+w*0.1538520; b[3]=0.86650*b[3]+w*0.3104856;
+    b[4]=0.55000*b[4]+w*0.5329522; b[5]=-0.7616*b[5]-w*0.0168980;
+    d[i]=(b[0]+b[1]+b[2]+b[3]+b[4]+b[5]+b[6]+w*0.5362)*0.11;
+    b[6]=w*0.115926;
+  }
+  return buf;
+}
+
+function buildAmbience() {
+  ambNodes.forEach(n => { try { n.stop() } catch(e) {} });
+  ambNodes = [];
+  if (ambGain) ambGain.disconnect();
+  ambGain = AC.createGain(); ambGain.gain.value = 0; ambGain.connect(masterGain);
+
+  const sr = AC.sampleRate;
+
+  // ── レイヤー1: ブラウンノイズ（炎の体感的な重さ）──
+  const brownSrc = AC.createBufferSource();
+  brownSrc.buffer = makeBrownBuf(sr, 8); brownSrc.loop = true;
+  const brownF = AC.createBiquadFilter(); brownF.type='lowpass'; brownF.frequency.value=280; brownF.Q.value=0.5;
+  const brownG = AC.createGain(); brownG.gain.value = 0.38;
+  brownSrc.connect(brownF); brownF.connect(brownG); brownG.connect(ambGain);
+  brownSrc.start(); ambNodes.push(brownSrc);
+
+  // ── レイヤー2: ピンクノイズ（中域の持続的ざわめき）──
+  const pinkSrc = AC.createBufferSource();
+  pinkSrc.buffer = makePinkBuf(sr, 6); pinkSrc.loop = true;
+  const pinkF = AC.createBiquadFilter(); pinkF.type='bandpass'; pinkF.frequency.value=320; pinkF.Q.value=0.7;
+  const pinkG = AC.createGain(); pinkG.gain.value = 0.18;
+  pinkSrc.connect(pinkF); pinkF.connect(pinkG); pinkG.connect(ambGain);
+  pinkSrc.start(); ambNodes.push(pinkSrc);
+
+  // ── レイヤー3: LFOで全体をゆっくりゆらぐ（0.06Hz ≈ 17秒周期）──
+  // 単調な連続音は脳が慣れてしまうので、ごく緩やかな振幅変化をつける
+  const lfo = AC.createOscillator(); lfo.frequency.value = 0.06;
+  const lfoG = AC.createGain(); lfoG.gain.value = 0.12;  // ゆらぎ幅は控えめ
+  lfo.connect(lfoG); lfoG.connect(ambGain.gain);
+  lfo.start(); ambNodes.push(lfo);
+
+  // 場所別の追加音（すべて連続音、突発音なし）
+  if (currentLoc === 'kawa')     addRiver();
+  if (currentLoc === 'yukiguni') addWind();
+
+  // ゆっくりフェードイン（2秒）
+  ambGain.gain.setTargetAtTime(1.0, AC.currentTime, 2.0);
+}
+
+// 川：連続した水流音（バンドパスで穏やかな周波数帯だけ残す）
+function addRiver() {
+  const sr = AC.sampleRate;
+  const src = AC.createBufferSource();
+  src.buffer = makePinkBuf(sr, 7); src.loop = true;
+  // 水音帯域：400〜1200Hz のみ通す
+  const f1 = AC.createBiquadFilter(); f1.type='bandpass'; f1.frequency.value=600; f1.Q.value=0.5;
+  const f2 = AC.createBiquadFilter(); f2.type='lowpass';  f2.frequency.value=1400;
+  const g  = AC.createGain(); g.gain.value = 0.22;
+  // 川もLFOでゆらぐ（水面の揺れ）
+  const lfo = AC.createOscillator(); lfo.frequency.value=0.08;
+  const lg  = AC.createGain(); lg.gain.value=0.06;
+  lfo.connect(lg); lg.connect(g.gain); lfo.start();
+  src.connect(f1); f1.connect(f2); f2.connect(g); g.connect(ambGain);
+  src.start(); ambNodes.push(src, lfo);
+}
+
+// 雪国：低い風音（極低域、突発なし）
+function addWind() {
+  const sr = AC.sampleRate;
+  const src = AC.createBufferSource();
+  src.buffer = makeBrownBuf(sr, 9); src.loop = true;
+  const f = AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=120; f.Q.value=1.2;
+  const g = AC.createGain(); g.gain.value = 0.28;
+  // 風のうねり（0.04Hz ≈ 25秒周期）
+  const lfo = AC.createOscillator(); lfo.frequency.value=0.04;
+  const lg  = AC.createGain(); lg.gain.value=0.15;
+  lfo.connect(lg); lg.connect(g.gain); lfo.start();
+  src.connect(f); f.connect(g); g.connect(ambGain);
+  src.start(); ambNodes.push(src, lfo);
+}
+
+// タップ時：低域の一時的なブーストのみ（パチパチなし）
+function tapCrackle() {
+  if (!AC || !ambGain) return;
+  // ambGainを一瞬だけ少し上げてすぐ戻す（薪を入れた感触）
+  const t = AC.currentTime;
+  ambGain.gain.setValueAtTime(ambGain.gain.value, t);
+  ambGain.gain.linearRampToValueAtTime(1.35, t + 0.12);
+  ambGain.gain.setTargetAtTime(1.0, t + 0.12, 0.6);
+}
+
+// ─── 炎：橙・赤だけ、白・黄なし ───
+const canvas = document.getElementById('fire-canvas');
+const ctx    = canvas.getContext('2d');
+let particles = [];
+
+class P {
+  constructor(init) { this.reset(init); }
+  reset(init) {
+    const s = fireStr * (0.85 + flickerVal * 0.3); // 1/fでサイズもゆらぐ
+    const cx = 140;
+    this.x   = cx + (Math.random()-.5) * 52 * s;
+    this.y   = 305;
+    this.vx  = (Math.random()-.5) * 1.6 * s;
+    this.vy  = -(1.8 + Math.random()*4.5) * s;
+    this.life = init ? Math.random() : 1;
+    this.dec  = 0.008 + Math.random()*.013;
+    this.size = (10 + Math.random()*28) * s;
+    this.hue  = 8 + Math.random()*22;   // 8〜30°：深い橙〜赤橙のみ
+    this.sat  = 85 + Math.random()*15;  // 高彩度
+    this.bri  = 40 + Math.random()*30;  // 中〜やや暗め（白っぽくしない）
+  }
+  update() {
+    this.x += this.vx + (Math.random()-.5)*.55;
+    this.y += this.vy; this.vy *= .993;
+    this.life -= this.dec; this.size *= .986;
+  }
+  draw() {
+    if (this.life <= 0 || this.size < .5) return;
+    const a = this.life * .82;
+    const s = Math.max(0, this.size);
+    const g = ctx.createRadialGradient(this.x,this.y,0,this.x,this.y,s);
+    // コア：明るい橙（白にはしない）
+    g.addColorStop(0,   `hsla(${this.hue+8},${this.sat}%,${this.bri+18}%,${a})`);
+    g.addColorStop(0.3, `hsla(${this.hue},${this.sat}%,${this.bri}%,${a*.9})`);
+    g.addColorStop(0.65,`hsla(${this.hue-5},${this.sat-10}%,${this.bri-15}%,${a*.6})`);
+    g.addColorStop(1,   `hsla(${this.hue-8},90%,15%,0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(this.x,this.y,s,0,Math.PI*2); ctx.fill();
+  }
+}
+
+function initParticles() {
+  particles = [];
+  for (let i=0; i<130; i++) particles.push(new P(true));
+}
+
+function renderFire() {
+  ctx.clearRect(0,0,280,320);
+  if (fireStr < .02) return;
+  const flick = updateFlicker();
+  const eff   = fireStr * (0.7 + flick * 0.3);  // 1/fゆらぎを炎の量に反映
+  const need  = Math.max(4, Math.floor(130 * eff));
+  while (particles.length < need) particles.push(new P(false));
+  while (particles.length > need+12) particles.pop();
+  particles.forEach(p => { p.update(); if(p.life<=0) p.reset(false); p.draw(); });
+  if (Math.random() < .07 * eff) spawnEmber();
+}
+
+function spawnEmber() {
+  const el = document.createElement('div'); el.className='ember';
+  const angle = Math.random()*Math.PI*1.3 - .15;
+  const dist  = 45 + Math.random()*100;
+  const cr    = canvas.getBoundingClientRect();
+  // 火花も橙〜赤のみ
+  const hue   = 10 + Math.random()*20;
+  el.style.cssText=`width:${1.5+Math.random()*2.5}px;height:${1.5+Math.random()*2.5}px;left:${cr.left+130}px;top:${cr.top+210}px;background:hsl(${hue},100%,55%);box-shadow:0 0 4px hsl(${hue},100%,50%);--ex:${Math.cos(angle)*dist}px;--ey:${-Math.sin(angle)*dist-30}px;animation-duration:${.7+Math.random()*1.1}s;`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1900);
+}
+
+function spawnSmoke() {
+  if (Math.random() < .055 * fireStr) {
+    const el = document.createElement('div'); el.className='smoke';
+    const sz = 14+Math.random()*22;
+    el.style.cssText=`width:${sz}px;height:${sz}px;left:${12+Math.random()*30}px;--dx:${(Math.random()-.5)*70}px;animation-duration:${4+Math.random()*3}s;`;
+    document.getElementById('smoke-wrap').appendChild(el);
+    setTimeout(()=>el.remove(), 7000);
+  }
+}
+
+// ─── 場所 ───
+function initSnow(){
+  const w=document.getElementById('snow-wrap'); w.innerHTML='';
+  for(let i=0;i<55;i++){const el=document.createElement('div');el.className='snowflake';const sz=1+Math.random()*3;el.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${-10-Math.random()*30}px;--sx:${(Math.random()-.5)*80}px;animation-duration:${7+Math.random()*9}s;animation-delay:${Math.random()*7}s;`;w.appendChild(el);}
+}
+function initRiver(){
+  const rv=document.getElementById('river'); rv.innerHTML='';
+  for(let i=0;i<12;i++){const el=document.createElement('div');el.className='river-line';el.style.cssText=`width:${35+Math.random()*45}%;left:${Math.random()*60}%;bottom:${5+Math.random()*90}%;animation-duration:${2.5+Math.random()*3.5}s;animation-delay:${Math.random()*3}s;`;rv.appendChild(el);}
+}
+
+function setLocation(loc) {
+  currentLoc = loc;
+  ['bg','ground','glow','smoke-wrap'].forEach(id => document.getElementById(id).className=loc);
+  document.querySelectorAll('.loc-btn').forEach(b=>b.classList.toggle('active',b.textContent==={yama:'山',kawa:'川',yukiguni:'雪国'}[loc]));
+  document.getElementById('mountain').classList.toggle('show', loc==='yama');
+  document.getElementById('river').classList.toggle('show', loc==='kawa');
+  document.getElementById('snow-wrap').classList.toggle('show', loc==='yukiguni');
+  if (AC) buildAmbience();
+}
+
+// ─── リング（とても控えめ）───
+function updateRing(msLeft) {
+  const ring = document.getElementById('timer-ring');
+  if (msLeft < WARN_MS) {
+    ring.classList.add('visible');
+    const ratio = msLeft/WARN_MS;
+    document.getElementById('ring-track').style.strokeDashoffset = CIRCUMF*(1-ratio);
+    // 赤くしない、ずっと控えめな橙
+    document.getElementById('ring-track').style.stroke=`rgba(180,70,0,${.2+.2*(1-ratio)})`;
+  } else {
+    ring.classList.remove('visible');
+  }
+}
+
+// ─── TAP ───
+document.getElementById('app').addEventListener('click', function(e) {
+  if (sleeping) return;
+  if (e.target.closest('#loc-bar')||e.target.closest('#history-panel')||e.target.id==='history-btn') return;
+  initAudio();
+  lastTap = Date.now();
+  fireStr = Math.min(1.0, fireStr + 0.30);
+  tapCrackle();
+  const rect = document.getElementById('app').getBoundingClientRect();
+  spawnRipple(e.clientX-rect.left, e.clientY-rect.top);
+});
+
+function spawnRipple(x,y){
+  const el=document.createElement('div'); el.className='ripple';
+  const sz=90;
+  el.style.cssText=`width:${sz}px;height:${sz}px;left:${x-sz/2}px;top:${y-sz/2}px;`;
+  document.getElementById('app').appendChild(el);
+  setTimeout(()=>el.remove(), 800);
+}
+
+// ─── LOOP ───
+function fmt(ms){const s=Math.floor(ms/1000),m=Math.floor(s/60),ss=s%60;return `${m}:${ss.toString().padStart(2,'0')}`;}
+
+function loop() {
+  if (sleeping) return;
+  const now = Date.now(); elapsed = now - startTime;
+  const since = now - lastTap, msLeft = SLEEP_MS - since;
+
+  // 自然減衰：放置20秒後からじわじわ
+  const decay = since > 20000 ? 0.00038*(since/20000) : 0.00006;
+  fireStr = Math.max(0, fireStr - decay*16);
+
+  // ambient音量をfireStrに連動（音も静かに消える）
+  if (ambGain && AC) {
+    ambGain.gain.setTargetAtTime(fireStr * 1.0, AC.currentTime, 0.5);
+  }
+
+  document.getElementById('glow').style.opacity    = (fireStr * flickerVal * 0.9).toString();
+  document.getElementById('ground').style.opacity  = (.45 + fireStr * .55).toString();
+  document.getElementById('elapsed').textContent   = `— ${fmt(elapsed)} —`;
+  updateRing(msLeft);
+  renderFire(); spawnSmoke();
+
+  if (since >= SLEEP_MS) { triggerSleep(); return; }
+  animId = requestAnimationFrame(loop);
+}
+
+// ─── 寝落ち：音も画面も一切突然の変化なし ───
+function triggerSleep() {
+  sleeping = true;
+  cancelAnimationFrame(animId);
+
+  const mins = Math.round(elapsed/60000);
+  saveHistory(mins < 1 ? 0 : mins);
+  scheduleWakeNotification(mins);
+
+  // 炎をごくゆっくり消す（10秒かけて）
+  let t = 0;
+  const fadeInterval = setInterval(() => {
+    t++;
+    fireStr = Math.max(0, fireStr - 0.004);
+    renderFire();
+    document.getElementById('glow').style.opacity = (fireStr * .8).toString();
+    // 音もフェード
+    if (ambGain && AC) ambGain.gain.setTargetAtTime(fireStr * 0.8, AC.currentTime, 1.0);
+    if (masterGain && AC) masterGain.gain.setTargetAtTime(fireStr * 0.6 + 0.01, AC.currentTime, 1.0);
+    if (fireStr <= 0 || t > 200) clearInterval(fadeInterval);
+  }, 80);
+
+  // テキストは炎が消えてからゆっくり出現
+  setTimeout(() => {
+    document.getElementById('sleep-time').textContent = mins < 1 ? '1分未満' : `${mins}分`;
+    document.getElementById('sleep-screen').classList.add('fade-in');
+  }, 3000);
+}
+
+function restart() {
+  document.getElementById('sleep-screen').classList.remove('fade-in');
+  sleeping = false; startTime=Date.now(); lastTap=Date.now(); elapsed=0; fireStr=0.85;
+  document.getElementById('timer-ring').classList.remove('visible');
+  if (masterGain && AC) masterGain.gain.setTargetAtTime(0.6, AC.currentTime, 0.5);
+  if (ambGain && AC) buildAmbience();
+  initParticles();
+  setTimeout(loop, 300);
+}
+
+// ─── 履歴 ───
+function getHistory(){try{return JSON.parse(localStorage.getItem('takibi_h')||'[]')}catch(e){return[]}}
+function saveHistory(m){const h=getHistory();h.unshift({date:new Date().toLocaleDateString('ja-JP',{month:'numeric',day:'numeric'}),minutes:m});if(h.length>10)h.pop();localStorage.setItem('takibi_h',JSON.stringify(h));}
+function openHistory(){
+  const h=getHistory(),rows=document.getElementById('hist-rows');
+  rows.innerHTML='';
+  if(!h.length){rows.innerHTML='<div style="font-size:12px;color:rgba(180,110,40,.3);letter-spacing:2px;margin:20px 0">まだ記録がありません</div>';}
+  else{h.forEach(e=>{const row=document.createElement('div');row.className='hist-row';const v=e.minutes<1?'1分未満':`${e.minutes}`;const u=e.minutes<1?'':'分';row.innerHTML=`<span class="hist-date">${e.date}</span><span class="hist-val">${v}<span class="hist-unit">${u}</span></span>`;rows.appendChild(row);});const valid=h.filter(e=>e.minutes>0);document.getElementById('hist-avg').textContent=valid.length>1?`平均 ${Math.round(valid.reduce((s,e)=>s+e.minutes,0)/valid.length)} 分で寝落ち`:'';} 
+  document.getElementById('history-panel').classList.add('open');
+}
+function closeHistory(){document.getElementById('history-panel').classList.remove('open');}
+
+// ─── 初期化 ───
+function initStars(){
+  const s=document.getElementById('stars');
+  for(let i=0;i<80;i++){const el=document.createElement('div');el.className='star';const sz=.3+Math.random()*1.8;el.style.cssText=`width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*65}%;animation-duration:${3+Math.random()*6}s;animation-delay:${Math.random()*6}s;`;s.appendChild(el);}
+}
+
+initStars(); initSnow(); initRiver(); initParticles();
+fireStr = 0.85;
+loop();
+
+// ─── PWA: Service Worker 登録 ───
+let swReg = null;
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js')
+      .then(reg => { swReg = reg; })
+      .catch(() => {});
+  });
+}
+
+// ─── 翌朝8時に寝落ち報告通知 ───
+function scheduleWakeNotification(mins) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const now  = new Date();
+  const t8   = new Date(now);
+  t8.setDate(t8.getDate() + (now.getHours() >= 8 ? 1 : 0));
+  t8.setHours(8, 0, 0, 0);
+  const delay = t8.getTime() - now.getTime();
+  setTimeout(() => {
+    if (!swReg) return;
+    swReg.showNotification('おやすみ焚き火 🔥', {
+      body: mins < 1 ? '昨夜は1分未満で寝落ちしました' : `昨夜は${mins}分で寝落ちしました`,
+      icon: '/icons/icon-192.png',
+      silent: true,
+      tag: 'takibi-report',
+    });
+  }, delay);
+}
+</script>
+</body>
+</html>
